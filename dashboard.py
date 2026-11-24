@@ -6,14 +6,14 @@ from aws_api import prices, billing, client, REGIONS
 st.set_page_config(page_title="AWS Cost Sentinel", layout="wide")
 st.title("AWS Cost Sentinel — AWS料金・最適化")
 from reporting import csv_report, yen
-st.caption("Manual estimates exclude discounts, taxes, free tiers and tiered pricing. AWS API calls require read-only credentials and may incur fees.")
-a,b,c,d,e,f = st.tabs(["Estimate", "Pricing API", "Cost Explorer", "EC2 review", "Terraform plan", "Budget"])
+st.caption("手動見積もりは割引・税・無料枠・段階料金を含みません。AWS APIには読み取り権限が必要で、利用料金が発生する場合があります。")
+a,b,c,d,e,f = st.tabs(["料金計算", "公式料金", "請求分析", "リソース分析", "Terraform", "予算管理"])
 with a:
     with open("example.json", encoding="utf-8") as sample_file:
         sample = json.load(sample_file)
     for row in sample:
         row.setdefault("target_units", row["monthly_units"])
-    st.warning("Sample rates are fictional. Replace with verified AWS rates.")
+    st.warning("サンプル単価は架空です。確認済みのAWS単価に置き換えてください。")
     rows = st.data_editor(sample, num_rows="dynamic")
     try:
         result = estimate(rows)
@@ -105,7 +105,11 @@ with d:
             import boto3
             from resource_scan import inventory
             code = REGIONS[region_scan]
-            st.dataframe(inventory(*(boto3.client(name,region_name=code) for name in ("ec2","rds","elbv2","cloudwatch")),days=days_scan))
+            scan_rows = inventory(*(boto3.client(name,region_name=code) for name in ("ec2","rds","elbv2","cloudwatch")),days=days_scan)
+            st.dataframe(scan_rows)
+            from candidate_cost import price_candidates
+            st.caption("削減候補の対象料金（実際の削減額ではありません）")
+            st.dataframe(price_candidates(client("pricing"),code,scan_rows))
         except Exception as ex:
             st.error(str(ex))
 with e:
@@ -134,8 +138,8 @@ with e:
 with f:
     from optimization import forecast
     spend = st.number_input("Spend USD",min_value=0.0)
-    elapsed = st.number_input("Elapsed days",min_value=1,max_value=31,value=10)
-    days = st.number_input("Days in month",min_value=28,max_value=31,value=30)
+    elapsed = st.number_input("経過日数",key="elapsed_days",min_value=1,max_value=31,value=10)
+    days = st.number_input("月の日数",key="month_days",min_value=28,max_value=31,value=30)
     budget = st.number_input("Budget USD",min_value=0.0,value=100.0)
     try:
         st.json(forecast(spend,elapsed,days,budget))
