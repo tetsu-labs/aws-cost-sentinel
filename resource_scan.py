@@ -24,7 +24,7 @@ def inventory(ec2,rds,elb,cw,days=30):
         rows.append({"kind":kind,"id":ident,**result,"action":"manual review only"})
     for page in ec2.get_paginator("describe_volumes").paginate(Filters=[{"Name":"status","Values":["available"]}]):
         for v in page["Volumes"]:
-            rows.append({"kind":"EBS","id":v["VolumeId"],"candidate":True,
+            rows.append({"kind":"EBS","id":v["VolumeId"],"volume_type":v["VolumeType"],"size_gib":v["Size"],"candidate":True,
                          "action":"currently unattached; check retention and backups"})
     for page in rds.get_paginator("describe_db_instances").paginate():
         for db in page["DBInstances"]:
