@@ -61,6 +61,16 @@ with b:
             st.json(resolve(client("pricing"), REGIONS[region], kind, variant, quantity))
         except Exception as ex:
             st.error(str(ex))
+    st.subheader("追加サービスの公式料金見積もり")
+    meter = st.selectbox("課金項目", ["S3 Standard","RDS MySQL","ALB hours","ALB LCU","NAT hours","NAT GB"])
+    db_variant = st.text_input("RDSインスタンスタイプ", "db.t3.micro")
+    meter_qty = st.number_input("選択した課金項目の月間使用量", min_value=0.0, value=730.0)
+    if st.button("追加サービスの単価を取得"):
+        try:
+            from extended_catalog import lookup
+            st.json(lookup(client("pricing"), REGIONS[region], meter, meter_qty, db_variant))
+        except Exception as ex:
+            st.error(str(ex))
 with c:
     start = st.date_input("Start (inclusive)")
     end = st.date_input("End (exclusive)")
@@ -114,6 +124,11 @@ with e:
             rate_rows = json.loads(plan_rates)
             rates = {(row["type"],str(row["variant"]),row["meter"]):row["usd_per_unit"] for row in rate_rows}
             st.json(cost_plan(plan,rates))
+            plan_region = st.selectbox("見積もり対象リージョン", list(REGIONS))
+            confirmed = st.checkbox("EC2は全てLinux・共有・オンデマンド、全対象が指定リージョンであることを確認")
+            if st.button("公式料金で部分見積もり", disabled=not confirmed):
+                from auto_plan import estimate_plan
+                st.json(estimate_plan(client("pricing"), REGIONS[plan_region], plan, confirmed))
         except Exception as ex:
             st.error(str(ex))
 with f:
