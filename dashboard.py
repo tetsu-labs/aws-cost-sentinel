@@ -51,6 +51,16 @@ with b:
             st.json(quote(catalog, sku, unit, qty))
         except ValueError as ex:
             st.warning(str(ex))
+    st.subheader("EC2・EBS公式単価の自動見積もり")
+    kind = st.selectbox("対象サービス", ["EC2", "EBS"])
+    variant = st.text_input("インスタンス / ボリュームタイプ", "t3.micro" if kind == "EC2" else "gp3", key="auto_variant_"+kind)
+    quantity = st.number_input("使用量（EC2: 時間、EBS: GB月）", min_value=0.0, value=730.0 if kind == "EC2" else 10.0, key="auto_quantity_"+kind)
+    if st.button("公式料金で見積もる"):
+        try:
+            from catalog_estimate import resolve
+            st.json(resolve(client("pricing"), REGIONS[region], kind, variant, quantity))
+        except Exception as ex:
+            st.error(str(ex))
 with c:
     start = st.date_input("Start (inclusive)")
     end = st.date_input("End (exclusive)")
@@ -72,6 +82,13 @@ with d:
             st.dataframe(scan_ec2(boto3.client("ec2",region_name=region_code),boto3.client("cloudwatch",region_name=region_code)))
         except Exception as ex:
             st.error(str(ex))
+    st.subheader("削減シナリオ（手動入力・USD）")
+    from savings import scenario
+    current_qty = st.number_input("現在の使用量", min_value=0.0, value=100.0)
+    proposed_qty = st.number_input("変更後の使用量", min_value=0.0, value=50.0)
+    scenario_rate = st.number_input("使用量あたり単価", min_value=0.0, value=0.1)
+    extra_cost = st.number_input("代替構成の月額追加費用", min_value=0.0)
+    st.json(scenario(current_qty, proposed_qty, scenario_rate, extra_cost))
     days_scan = st.slider("追加リソース観測日数",1,30,30)
     if st.button("Scan EBS / RDS / ALB / NAT (read-only)"):
         try:
@@ -87,7 +104,8 @@ with e:
     uploaded = st.file_uploader("terraform show -json output",type=["json"])
     if uploaded:
         try:
-            result = parse_plan(json.load(uploaded))
+            plan = json.loads(uploaded.getvalue())
+            result = parse_plan(plan)
             st.dataframe(result["rows"])
             st.dataframe(result["unpriced_or_unknown"])
             st.caption(result["warning"])
@@ -95,8 +113,7 @@ with e:
             plan_rates = st.text_area("料金表 JSON: type, variant, meter, usd_per_unit", "[]")
             rate_rows = json.loads(plan_rates)
             rates = {(row["type"],str(row["variant"]),row["meter"]):row["usd_per_unit"] for row in rate_rows}
-            uploaded.seek(0)
-            st.json(cost_plan(json.load(uploaded),rates))
+            st.json(cost_plan(plan,rates))
         except Exception as ex:
             st.error(str(ex))
 with f:
