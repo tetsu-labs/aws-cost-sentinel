@@ -1,0 +1,47 @@
+[
+  {
+    "service": "EC2",
+    "meter": "instance-hours",
+    "monthly_units": 730,
+    "usd_per_unit": 0.1,
+    "target_units": 365
+  },
+  {
+    "service": "EBS",
+    "meter": "GB-month",
+    "monthly_units": 100,
+    "usd_per_unit": 0.1,
+    "target_units": 50
+  },
+  {
+    "service": "NAT Gateway",
+    "meter": "gateway-hours",
+    "monthly_units": 730,
+    "usd_per_unit": 0.06
+  },
+  {
+    "service": "NAT Gateway",
+    "meter": "processed GB",
+    "monthly_units": 100,
+    "usd_per_unit": 0.06,
+    "target_units": 50
+  },
+  {
+    "service": "ALB",
+    "meter": "hours",
+    "monthly_units": 730,
+    "usd_per_unit": 0.03
+  },
+  {
+    "service": "RDS",
+    "meter": "instance-hours",
+    "monthly_units": 730,
+    "usd_per_unit": 0.12
+  },
+  {
+    "service": "S3",
+    "meter": "GB-month",
+    "monthly_units": 100,
+    "usd_per_unit": 0.025
+  }
+]
