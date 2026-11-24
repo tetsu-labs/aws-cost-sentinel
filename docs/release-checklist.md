@@ -1,0 +1,12 @@
+# Release gates
+- [x] Separate offline demo entrypoint
+- [x] Strict single-rate price quote
+- [x] Previous CI baseline 7783407: four jobs passed (user screenshot)
+- [ ] Current CI: all tests pass
+- [ ] Verify real AWS APIs with temporary read-only credentials
+- [ ] Verify supported meters against official price catalog and actual billing
+- [ ] Expand Terraform and optimization coverage or explicitly exclude from release scope
+- [ ] Review dependencies, credentials and git history
+- [ ] Select license with owner approval
+- [ ] Deploy demo without AWS credentials and check external access
+- [ ] Owner approves repository visibility change and release
