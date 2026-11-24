@@ -4,7 +4,8 @@ from sentinel import estimate
 from aws_api import prices, billing, client, REGIONS
 
 st.set_page_config(page_title="AWS Cost Sentinel", layout="wide")
-st.title("AWS Cost Sentinel")
+st.title("AWS Cost Sentinel — AWS料金・最適化")
+from reporting import csv_report, yen
 st.caption("Manual estimates exclude discounts, taxes, free tiers and tiered pricing. AWS API calls require read-only credentials and may incur fees.")
 a,b,c,d,e,f = st.tabs(["Estimate", "Pricing API", "Cost Explorer", "EC2 review", "Terraform plan", "Budget"])
 with a:
@@ -21,6 +22,9 @@ with a:
         st.metric("Savings USD", str(result["totals"]["savings_usd"]))
         st.dataframe(result["items"])
         st.download_button("Export JSON", json.dumps(result, default=str), "estimate.json")
+        fx = st.number_input("円換算レート（1 USD = JPY、手動）", min_value=0.01, value=150.0)
+        st.caption("月額概算: ¥" + yen(result["totals"]["current_usd"], fx))
+        st.download_button("CSV出力", csv_report(result["items"]), "estimate.csv", mime="text/csv")
     except Exception as e:
         st.error(str(e))
 with b:
@@ -68,6 +72,15 @@ with d:
             st.dataframe(scan_ec2(boto3.client("ec2",region_name=region_code),boto3.client("cloudwatch",region_name=region_code)))
         except Exception as ex:
             st.error(str(ex))
+    days_scan = st.slider("追加リソース観測日数",1,30,30)
+    if st.button("Scan EBS / RDS / ALB / NAT (read-only)"):
+        try:
+            import boto3
+            from resource_scan import inventory
+            code = REGIONS[region_scan]
+            st.dataframe(inventory(*(boto3.client(name,region_name=code) for name in ("ec2","rds","elbv2","cloudwatch")),days=days_scan))
+        except Exception as ex:
+            st.error(str(ex))
 with e:
     from plan_parser import parse_plan
     st.warning("Plan JSON may contain secrets. Run locally; do not upload to shared servers.")
@@ -78,6 +91,12 @@ with e:
             st.dataframe(result["rows"])
             st.dataframe(result["unpriced_or_unknown"])
             st.caption(result["warning"])
+            from plan_cost import cost_plan
+            plan_rates = st.text_area("料金表 JSON: type, variant, meter, usd_per_unit", "[]")
+            rate_rows = json.loads(plan_rates)
+            rates = {(row["type"],str(row["variant"]),row["meter"]):row["usd_per_unit"] for row in rate_rows}
+            uploaded.seek(0)
+            st.json(cost_plan(json.load(uploaded),rates))
         except Exception as ex:
             st.error(str(ex))
 with f:
