@@ -6,7 +6,7 @@ from aws_api import prices, billing, client, REGIONS
 st.set_page_config(page_title="AWS Cost Sentinel", layout="wide")
 st.title("AWS Cost Sentinel")
 st.caption("Manual estimates exclude discounts, taxes, free tiers and tiered pricing. AWS API calls require read-only credentials and may incur fees.")
-a,b,c = st.tabs(["Estimate", "Pricing API", "Cost Explorer"])
+a,b,c,d,e,f = st.tabs(["Estimate", "Pricing API", "Cost Explorer", "EC2 review", "Terraform plan", "Budget"])
 with a:
     with open("example.json", encoding="utf-8") as f:
         sample = json.load(f)
@@ -44,3 +44,36 @@ with c:
             st.dataframe(billing(client("ce"), start.isoformat(), end.isoformat()))
         except Exception as e:
             st.error(str(e))
+
+with d:
+    from cloudwatch_scan import scan_ec2
+    region_scan = st.selectbox("Scan region", list(REGIONS))
+    if st.button("Scan EC2 (AWS API charges may apply)"):
+        try:
+            import boto3
+            region_code = REGIONS[region_scan]
+            st.dataframe(scan_ec2(boto3.client("ec2",region_name=region_code),boto3.client("cloudwatch",region_name=region_code)))
+        except Exception as ex:
+            st.error(str(ex))
+with e:
+    from plan_parser import parse_plan
+    st.warning("Plan JSON may contain secrets. Run locally; do not upload to shared servers.")
+    uploaded = st.file_uploader("terraform show -json output",type=["json"])
+    if uploaded:
+        try:
+            result = parse_plan(json.load(uploaded))
+            st.dataframe(result["rows"])
+            st.dataframe(result["unpriced_or_unknown"])
+            st.caption(result["warning"])
+        except Exception as ex:
+            st.error(str(ex))
+with f:
+    from optimization import forecast
+    spend = st.number_input("Spend USD",min_value=0.0)
+    elapsed = st.number_input("Elapsed days",min_value=1,max_value=31,value=10)
+    days = st.number_input("Days in month",min_value=28,max_value=31,value=30)
+    budget = st.number_input("Budget USD",min_value=0.0,value=100.0)
+    try:
+        st.json(forecast(spend,elapsed,days,budget))
+    except ValueError as ex:
+        st.error(str(ex))
