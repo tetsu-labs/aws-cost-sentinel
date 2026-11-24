@@ -17,5 +17,10 @@ Docker: docker build -t aws-cost-sentinel . ; docker run --rm -p 127.0.0.1:8501:
 - 線形予算予測
 ## 制約
 サンプル単価は架空。税、割引、無料枠、段階料金、転送量等は完全には扱わない。Terraform結果は部分的な使用量一覧であり完全な料金見積もりではない。低CPUは削除の根拠ではない。自動削除機能なし。
-AWS認証は標準SDK認証チェーンを利用する。実AWS接続、Docker起動、CI合格は未確認。Terraform JSONには秘密が含まれる場合があるのでローカルのみで扱う。
+AWS認証は標準SDK認証チェーンを利用する。旧コミット7783407ではユーザー提供のActions画面で4ジョブ成功を確認。以降の変更のCI結果および実AWS接続は未確認。Terraform JSONには秘密が含まれる場合があるのでローカルのみで扱う。
 追加IAM権限: ec2:DescribeInstances, cloudwatch:GetMetricStatistics, pricing:GetProducts, ce:GetCostAndUsage。API課金に注意。
+
+## 公開デモ（未デプロイ）
+`streamlit run demo.py` で起動。架空単価による見積もりのみ。AWS API、認証入力、ファイルアップロードなし。実環境版はローカル利用を前提とする。
+## 公式単価の適用
+Pricing APIの検索結果からSKUと単位を選び、単一の非段階USD単価に限り月額を計算する。全サービスの自動SKU解決や段階料金は未対応。
