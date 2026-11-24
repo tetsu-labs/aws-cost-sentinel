@@ -26,6 +26,7 @@ def parse_plan(plan, hours=730):
                 continue
             qty = number(v[key]) if typ=="aws_ebs_volume" else hours
             rows.append({"address":r["address"],"side":side,"type":typ,"meter":meter,
-                         "quantity":str(qty),"variant":v.get(key) if key else None})
+                         "quantity":str(qty),"variant":v.get(key) if key else None,
+                         "volume_type":(None if unknown.get("type") else v.get("type")) if typ=="aws_ebs_volume" else None})
     return {"rows":rows,"unpriced_or_unknown":unsupported,
             "warning":"Partial inventory only; excludes data transfer, IOPS, root disks and other meters."}
