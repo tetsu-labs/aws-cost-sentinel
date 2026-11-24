@@ -13,6 +13,8 @@ def estimate_plan(client,region,plan,linux_shared_confirmed=False,hours=730):
         try:
             if row["type"]=="aws_instance" and linux_shared_confirmed:
                 quote=resolve(client,region,"EC2",row["variant"],row["quantity"])
+            elif row["type"]=="aws_ebs_volume" and row.get("volume_type") in ("gp2","gp3","io1","io2","st1","sc1"):
+                quote=resolve(client,region,"EBS",row["volume_type"],row["quantity"])
             elif row["type"]=="aws_nat_gateway":
                 quote=lookup(client,region,"NAT hours",row["quantity"])
             else:
