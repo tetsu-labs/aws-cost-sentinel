@@ -32,10 +32,21 @@ with b:
             filters = json.loads(attrs)
             if not isinstance(filters, dict) or not filters:
                 raise ValueError("Specify product filters")
-            st.dataframe(prices(client("pricing"), service, REGIONS[region], filters))
+            st.session_state["price_rows"] = prices(client("pricing"), service, REGIONS[region], filters)
             st.info("Select the matching SKU, meter and tier manually; returned prices are not automatically combined.")
         except Exception as e:
             st.error(str(e))
+    if st.session_state.get("price_rows"):
+        from pricing_apply import quote
+        catalog = st.session_state["price_rows"]
+        st.dataframe(catalog)
+        sku = st.selectbox("SKU", sorted({r["sku"] for r in catalog}))
+        unit = st.selectbox("Unit", sorted({r["unit"] for r in catalog if r["sku"] == sku}))
+        qty = st.number_input("Monthly quantity", min_value=0.0, value=730.0)
+        try:
+            st.json(quote(catalog, sku, unit, qty))
+        except ValueError as ex:
+            st.warning(str(ex))
 with c:
     start = st.date_input("Start (inclusive)")
     end = st.date_input("End (exclusive)")
