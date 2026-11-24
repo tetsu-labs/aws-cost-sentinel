@@ -8,8 +8,10 @@ st.title("AWS Cost Sentinel")
 st.caption("Manual estimates exclude discounts, taxes, free tiers and tiered pricing. AWS API calls require read-only credentials and may incur fees.")
 a,b,c,d,e,f = st.tabs(["Estimate", "Pricing API", "Cost Explorer", "EC2 review", "Terraform plan", "Budget"])
 with a:
-    with open("example.json", encoding="utf-8") as f:
-        sample = json.load(f)
+    with open("example.json", encoding="utf-8") as sample_file:
+        sample = json.load(sample_file)
+    for row in sample:
+        row.setdefault("target_units", row["monthly_units"])
     st.warning("Sample rates are fictional. Replace with verified AWS rates.")
     rows = st.data_editor(sample, num_rows="dynamic")
     try:
