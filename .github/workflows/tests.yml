@@ -57,3 +57,21 @@ jobs:
           fetch-depth: 0
       - name: Scan Git history for secrets
         run: docker run --rm -v "$PWD:/repo:ro" zricethezav/gitleaks:v8.24.3 git --redact /repo
+  demo-container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f Dockerfile.demo -t sentinel-demo .
+      - name: Confirm AWS modules absent
+        run: docker run --rm --entrypoint python sentinel-demo -c "import importlib.util as u; assert u.find_spec('boto3') is None; assert u.find_spec('aws_api') is None"
+      - name: Check offline demo health
+        run: |
+          docker run -d --name sentinel-demo -p 127.0.0.1:8501:8501 sentinel-demo
+          for i in $(seq 1 30); do
+            if curl -fsS --max-time 3 http://127.0.0.1:8501/_stcore/health; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - if: always()
+        run: docker rm -f sentinel-demo || true
