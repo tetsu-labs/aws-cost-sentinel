@@ -17,6 +17,10 @@ def estimate_plan(client,region,plan,linux_shared_confirmed=False,hours=730):
                 quote=resolve(client,region,"EBS",row["volume_type"],row["quantity"])
             elif row["type"]=="aws_nat_gateway":
                 quote=lookup(client,region,"NAT hours",row["quantity"])
+            elif row["type"]=="aws_db_instance":
+                quote=lookup(client,region,"RDS MySQL",row["quantity"],row["variant"])
+            elif row["type"] in ("aws_lb","aws_alb"):
+                quote=lookup(client,region,"ALB hours",row["quantity"])
             else:
                 raise ValueError("Meter needs explicit configuration or manual rate")
             totals[row["side"]]+=Decimal(quote["monthly_usd"])
