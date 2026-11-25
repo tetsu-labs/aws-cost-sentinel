@@ -1,9 +1,12 @@
 import json
 import sys
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 def number(value):
-    n = Decimal(str(value))
+    try:
+        n = Decimal(str(value))
+    except (InvalidOperation, ValueError) as exc:
+        raise ValueError("Expected finite nonnegative number") from exc
     if not n.is_finite() or n < 0:
         raise ValueError("Expected finite nonnegative number")
     return n
