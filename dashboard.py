@@ -17,36 +17,38 @@ with a:
     rows = st.data_editor(sample, num_rows="dynamic")
     try:
         result = estimate(rows)
-        st.metric("Monthly USD", str(result["totals"]["current_usd"]))
-        st.metric("Proposed USD", str(result["totals"]["proposed_usd"]))
-        st.metric("Savings USD", str(result["totals"]["savings_usd"]))
+        st.metric("現在の月額（USD）", str(result["totals"]["current_usd"]))
+        st.metric("変更後の月額（USD）", str(result["totals"]["proposed_usd"]))
+        st.metric("月間差額（USD）", str(result["totals"]["savings_usd"]))
         st.dataframe(result["items"])
-        st.download_button("Export JSON", json.dumps(result, default=str), "estimate.json")
+        st.download_button("JSON出力", json.dumps(result, default=str), "estimate.json")
         fx = st.number_input("円換算レート（1 USD = JPY、手動）", min_value=0.01, value=150.0)
         st.caption("月額概算: ¥" + yen(result["totals"]["current_usd"], fx))
         st.download_button("CSV出力", csv_report(result["items"]), "estimate.csv", mime="text/csv")
     except Exception as e:
         st.error(str(e))
 with b:
-    region = st.selectbox("Region", list(REGIONS))
-    service = st.text_input("Service code", "AmazonEC2")
-    attrs = st.text_area("Exact product attributes (JSON)", '{"instanceType":"t3.micro","operatingSystem":"Linux","tenancy":"Shared","preInstalledSw":"NA","capacitystatus":"Used"}')
-    if st.button("Fetch pricing"):
+    region = st.selectbox("リージョン", list(REGIONS))
+    service = st.text_input("サービスコード", "AmazonEC2")
+    attrs = st.text_area("商品属性（JSON）", '{"instanceType":"t3.micro","operatingSystem":"Linux","tenancy":"Shared","preInstalledSw":"NA","capacitystatus":"Used"}')
+    if st.button("公式単価を検索"):
+        st.session_state.pop("price_rows", None)
         try:
             filters = json.loads(attrs)
             if not isinstance(filters, dict) or not filters:
-                raise ValueError("Specify product filters")
+                raise ValueError("商品属性を指定してください")
             st.session_state["price_rows"] = prices(client("pricing"), service, REGIONS[region], filters)
-            st.info("Select the matching SKU, meter and tier manually; returned prices are not automatically combined.")
+            st.session_state["price_query"] = (region, service, attrs)
+            st.info("SKUと課金単位を選択してください。異なる課金項目は自動合算されません。")
         except Exception as e:
             st.error(str(e))
-    if st.session_state.get("price_rows"):
+    if st.session_state.get("price_rows") and st.session_state.get("price_query") == (region, service, attrs):
         from pricing_apply import quote
         catalog = st.session_state["price_rows"]
         st.dataframe(catalog)
         sku = st.selectbox("SKU", sorted({r["sku"] for r in catalog}))
-        unit = st.selectbox("Unit", sorted({r["unit"] for r in catalog if r["sku"] == sku}))
-        qty = st.number_input("Monthly quantity", min_value=0.0, value=730.0)
+        unit = st.selectbox("課金単位", sorted({r["unit"] for r in catalog if r["sku"] == sku}))
+        qty = st.number_input("月間使用量", min_value=0.0, value=730.0)
         try:
             st.json(quote(catalog, sku, unit, qty))
         except ValueError as ex:
@@ -72,20 +74,20 @@ with b:
         except Exception as ex:
             st.error(str(ex))
 with c:
-    start = st.date_input("Start (inclusive)")
-    end = st.date_input("End (exclusive)")
-    if st.button("Fetch billing (may incur API charges)"):
+    start = st.date_input("開始日（含む）")
+    end = st.date_input("終了日（含まない）")
+    if st.button("請求情報を取得（API課金の可能性あり）"):
         try:
             if end <= start:
-                raise ValueError("End must follow start")
+                raise ValueError("終了日は開始日より後にしてください")
             st.dataframe(billing(client("ce"), start.isoformat(), end.isoformat()))
         except Exception as e:
             st.error(str(e))
 
 with d:
     from cloudwatch_scan import scan_ec2
-    region_scan = st.selectbox("Scan region", list(REGIONS))
-    if st.button("Scan EC2 (AWS API charges may apply)"):
+    region_scan = st.selectbox("分析対象リージョン", list(REGIONS))
+    if st.button("EC2を分析（API課金の可能性あり）"):
         try:
             import boto3
             region_code = REGIONS[region_scan]
@@ -100,7 +102,7 @@ with d:
     extra_cost = st.number_input("代替構成の月額追加費用", min_value=0.0)
     st.json(scenario(current_qty, proposed_qty, scenario_rate, extra_cost))
     days_scan = st.slider("追加リソース観測日数",1,30,30)
-    if st.button("Scan EBS / RDS / ALB / NAT (read-only)"):
+    if st.button("EBS・RDS・ALB・NATを分析（読み取り専用）"):
         try:
             import boto3
             from resource_scan import inventory
@@ -114,7 +116,7 @@ with d:
             st.error(str(ex))
 with e:
     from plan_parser import parse_plan
-    st.warning("Plan JSON may contain secrets. Run locally; do not upload to shared servers.")
+    st.warning("Plan JSONには秘密情報が含まれる場合があります。ローカルでのみ利用してください。")
     uploaded = st.file_uploader("terraform show -json output",type=["json"])
     if uploaded:
         try:
@@ -137,10 +139,10 @@ with e:
             st.error(str(ex))
 with f:
     from optimization import forecast
-    spend = st.number_input("Spend USD",min_value=0.0)
+    spend = st.number_input("現在の支出（USD）",min_value=0.0)
     elapsed = st.number_input("経過日数",key="elapsed_days",min_value=1,max_value=31,value=10)
     days = st.number_input("月の日数",key="month_days",min_value=28,max_value=31,value=30)
-    budget = st.number_input("Budget USD",min_value=0.0,value=100.0)
+    budget = st.number_input("月間予算（USD）",min_value=0.0,value=100.0)
     try:
         st.json(forecast(spend,elapsed,days,budget))
     except ValueError as ex:
