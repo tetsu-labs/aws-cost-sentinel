@@ -7,3 +7,5 @@ __pycache__/
 *.tfvars
 *.tfvars.json
 .streamlit/secrets.toml
+
+finops-history.sqlite3*
