@@ -7,7 +7,7 @@ st.set_page_config(page_title="AWS Cost Sentinel", layout="wide")
 st.title("AWS Cost Sentinel — AWS料金・最適化")
 from reporting import csv_report, yen
 st.caption("手動見積もりは割引・税・無料枠・段階料金を含みません。AWS APIには読み取り権限が必要で、利用料金が発生する場合があります。")
-a,b,c,d,e,f = st.tabs(["料金計算", "公式料金", "請求分析", "リソース分析", "Terraform", "予算管理"])
+a,b,c,d,e,f,g = st.tabs(["料金計算", "公式料金", "請求分析", "リソース分析", "Terraform", "予算管理", "最適化履歴"])
 with a:
     with open("example.json", encoding="utf-8") as sample_file:
         sample = json.load(sample_file)
@@ -147,3 +147,25 @@ with f:
         st.json(forecast(spend,elapsed,days,budget))
     except ValueError as ex:
         st.error(str(ex))
+
+with g:
+    from finops_history import recommendations, save_scan, history
+    import boto3
+    st.warning("ローカル専用。推定削減額は実現額ではありません。複数候補を合算しないでください。")
+    opt_region = st.selectbox("最適化リージョン", list(REGIONS), key="opt_region")
+    opt_kind = st.selectbox("最適化対象", ["EC2", "EBS", "Lambda"])
+    operations = {"EC2": ("get_ec2_instance_recommendations", "instanceRecommendations"),
+                  "EBS": ("get_ebs_volume_recommendations", "volumeRecommendations"),
+                  "Lambda": ("get_lambda_function_recommendations", "lambdaFunctionRecommendations")}
+    if st.button("推奨取得・履歴保存（読み取り専用）"):
+        try:
+            code = REGIONS[opt_region]
+            session = boto3.Session(region_name=code)
+            account = session.client("sts").get_caller_identity()["Account"]
+            rows = recommendations(session.client("compute-optimizer"), *operations[opt_kind])
+            comparison = save_scan("finops-history.sqlite3", account, code, opt_kind, rows)
+            st.dataframe(rows)
+            st.json(comparison)
+            st.dataframe(history("finops-history.sqlite3", account, code, opt_kind))
+        except Exception as ex:
+            st.error(str(ex))
