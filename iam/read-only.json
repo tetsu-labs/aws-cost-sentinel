@@ -11,7 +11,10 @@
         "ec2:DescribeNatGateways",
         "rds:DescribeDBInstances",
         "elasticloadbalancing:DescribeLoadBalancers",
-        "cloudwatch:GetMetricStatistics"
+        "cloudwatch:GetMetricStatistics",
+        "compute-optimizer:GetEC2InstanceRecommendations",
+        "compute-optimizer:GetEBSVolumeRecommendations",
+        "compute-optimizer:GetLambdaFunctionRecommendations"
       ],
       "Resource": "*"
     }
