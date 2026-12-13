@@ -3,6 +3,7 @@ import json
 import math
 import sqlite3
 import os
+import stat
 from contextlib import contextmanager
 from datetime import datetime, timezone
 
@@ -49,11 +50,15 @@ def database(path):
         try:
             fd = os.open(path, flags, 0o600)
         except FileExistsError:
-            if os.path.islink(path) or not os.path.isfile(path):
+            info = os.lstat(path)
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
                 raise ValueError("Unsafe history database path")
+            if os.name == "posix" and (info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) & 0o077):
+                raise ValueError("History database must be owner-only; review ownership and chmod 600")
         else:
             os.close(fd)
     db = sqlite3.connect(path, timeout=15)
+    db.execute("PRAGMA trusted_schema=OFF")
     try:
         with db:
             yield db
