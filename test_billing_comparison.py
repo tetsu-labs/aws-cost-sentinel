@@ -30,3 +30,17 @@ class BillingComparisonTests(unittest.TestCase):
     def test_future(self):
         with self.assertRaises(ValueError):
             compare_cost(FakeBilling(),"123","EC2",date.today().isoformat(),3)
+
+    def test_usage_decomposition(self):
+        from billing_comparison import normalize_usage
+        from decimal import Decimal
+        r = normalize_usage(100,60,100,80,"hours")
+        self.assertEqual(Decimal(r["usage_effect_usd"]),20)
+        self.assertEqual(Decimal(r["unit_cost_effect_usd"]),20)
+        self.assertEqual(Decimal(r["observed_difference_usd"]),40)
+
+    def test_usage_invalid(self):
+        from billing_comparison import normalize_usage
+        for args in [(100,60,0,80,"hours"),(100,60,100,80,""),(float("nan"),60,100,80,"hours")]:
+            with self.assertRaises(ValueError):
+                normalize_usage(*args)
