@@ -149,7 +149,7 @@ with f:
         st.error(str(ex))
 
 with g:
-    from finops_history import recommendations, save_scan, history
+    from finops_history import recommendations, save_scan, history, record_status, status_events
     import boto3
     st.warning("ローカル専用。推定削減額は実現額ではありません。複数候補を合算しないでください。")
     opt_region = st.selectbox("最適化リージョン", list(REGIONS), key="opt_region")
@@ -164,8 +164,30 @@ with g:
             account = session.client("sts").get_caller_identity()["Account"]
             rows = recommendations(session.client("compute-optimizer"), *operations[opt_kind])
             comparison = save_scan("finops-history.sqlite3", account, code, opt_kind, rows)
-            st.dataframe(rows)
-            st.json(comparison)
-            st.dataframe(history("finops-history.sqlite3", account, code, opt_kind))
+            st.session_state["finops_result"] = (account, code, opt_kind, rows, comparison)
         except Exception as ex:
             st.error(str(ex))
+
+    cached = st.session_state.get("finops_result")
+    if cached and cached[1:3] == (REGIONS[opt_region], opt_kind):
+        account, code, scope, rows, comparison = cached
+        st.dataframe(rows)
+        st.json(comparison)
+        snapshots = history("finops-history.sqlite3", account, code, scope)
+        st.dataframe(snapshots)
+        if snapshots:
+            st.line_chart(list(reversed(snapshots)), x="timestamp", y="recommendations")
+        arns = sorted({r["arn"] for r in rows})
+        if arns:
+            arn = st.selectbox("対応対象", arns)
+            status = st.selectbox("対応状況", ["open", "reviewing", "implemented", "dismissed"])
+            if st.button("対応状況を記録"):
+                try:
+                    current = boto3.Session(region_name=code).client("sts").get_caller_identity()["Account"]
+                    if current != account:
+                        raise ValueError("AWS account changed; rescan required")
+                    record_status("finops-history.sqlite3", account, code, scope, arn, status)
+                    st.success("対応履歴を記録しました。削減額は未検証です。")
+                except Exception as ex:
+                    st.error(str(ex))
+        st.dataframe(status_events("finops-history.sqlite3", account, code, scope))
