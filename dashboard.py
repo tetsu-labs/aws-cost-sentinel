@@ -160,11 +160,12 @@ with g:
                   "RDS": ("get_rds_database_recommendations", "rdsDBRecommendations"),
                   "ECS Fargate": ("get_ecs_service_recommendations", "ecsServiceRecommendations")}
     if st.button("推奨取得・履歴保存（読み取り専用）"):
+        st.session_state.pop("finops_result", None)
         try:
             code = REGIONS[opt_region]
             session = boto3.Session(region_name=code)
             account = session.client("sts").get_caller_identity()["Account"]
-            rows = recommendations(session.client("compute-optimizer"), *operations[opt_kind])
+            rows = recommendations(session.client("compute-optimizer"), *operations[opt_kind], account=account, region=code)
             comparison = save_scan("finops-history.sqlite3", account, code, opt_kind, rows)
             st.session_state["finops_result"] = (account, code, opt_kind, rows, comparison)
         except Exception as ex:
@@ -173,6 +174,10 @@ with g:
     cached = st.session_state.get("finops_result")
     if cached and cached[1:3] == (REGIONS[opt_region], opt_kind):
         account, code, scope, rows, comparison = cached
+        st.caption("取得時のAWSアカウント: " + account + "。認証先を変更した場合は再取得してください。")
+        if st.button("保存済み表示をクリア"):
+            st.session_state.pop("finops_result", None)
+            st.rerun()
         st.dataframe(rows)
         st.json(comparison)
         snapshots = history("finops-history.sqlite3", account, code, scope)
