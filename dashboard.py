@@ -204,13 +204,22 @@ with g:
     change_day = st.date_input("変更日")
     compare_days = st.number_input("比較期間（変更前後それぞれの日数）", min_value=1, max_value=90, value=14)
     if st.button("実請求比較を取得"):
+        st.session_state.pop("billing_comparison_result", None)
         try:
             from billing_comparison import compare_cost
             session = boto3.Session()
             account = session.client("sts", region_name="us-east-1").get_caller_identity()["Account"]
-            st.json(compare_cost(session.client("ce", region_name="us-east-1"), account, compare_service, change_day.isoformat(), int(compare_days), usage_type.strip() or None))
+            st.session_state["billing_comparison_result"] = compare_cost(session.client("ce", region_name="us-east-1"), account, compare_service, change_day.isoformat(), int(compare_days), usage_type.strip() or None)
         except Exception as ex:
             st.error(str(ex))
+
+    report = st.session_state.get("billing_comparison_result")
+    if report:
+        from finops_report import comparison_csv, comparison_html
+        st.caption("直近の取得結果。アカウント情報を含むため共有に注意してください。")
+        st.json(report)
+        st.download_button("比較CSV", comparison_csv(report), "finops-comparison.csv", "text/csv")
+        st.download_button("比較HTML", comparison_html(report), "finops-comparison.html", "text/html")
 
     st.subheader("使用量補正（手入力）")
     st.caption("同一単位・同一種類の使用量と対応するUSD費用を入力してください。異種サービスの合算には使用できません。")
