@@ -4,18 +4,27 @@ import math
 import sqlite3
 from datetime import datetime, timezone
 
-def recommendations(client, operation, result_key):
+def recommendations(client, operation, result_key, account=None, region=None):
     rows = []
     token = None
     seen = set()
     while True:
-        page = getattr(client, operation)(**({"nextToken": token} if token else {}))
+        args = {"nextToken": token} if token else {}
+        if account:
+            args["accountIds"] = [account]
+        page = getattr(client, operation)(**args)
         if page.get("errors"):
             raise RuntimeError("Compute Optimizer returned resource errors")
-        for item in page.get(result_key, []):
+        if not isinstance(page.get(result_key), list):
+            raise ValueError("Missing or invalid recommendation result")
+        for item in page[result_key]:
             arn = item.get("instanceArn") or item.get("volumeArn") or item.get("resourceArn") or item.get("functionArn") or item.get("serviceArn") or item.get("dbInstanceArn")
             if not arn:
                 raise ValueError("Missing resource ARN")
+            if account or region:
+                parts = arn.split(":", 5)
+                if len(parts) != 6 or parts[0] != "arn" or (account and parts[4] != account) or (region and parts[3] != region):
+                    raise ValueError("Recommendation outside requested account or region")
             options = item.get("recommendationOptions") or item.get("instanceRecommendationOptions") or item.get("serviceRecommendationOptions") or [{}]
             for option in options:
                 savings = option.get("savingsOpportunity") or {}
