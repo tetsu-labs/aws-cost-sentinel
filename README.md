@@ -25,3 +25,7 @@ AWS認証・ファイルアップロードなし。公開時はこの専用イ�
 短期認証を使用し、iam/read-only.jsonを権限設計の出発点とする。費用と権限の確認後に python live_smoke.py --live --profile PROFILE を実行。Pricing APIのみを対象とする。詳しくは docs/live-validation.md。
 ## 品質と公開状態
 CI #50はユーザー提供画面で成功確認済み。以後のCIは未確認。実環境検証、ライセンス承認、公開承認が必要。docs/release-notes-rc1.md と docs/security.md を参照。
+
+## 最適化履歴（統合ブランチ）
+Compute OptimizerのEC2/EBS/Lambda推奨を取得し、アカウント・リージョン・対象種別ごとにローカルSQLiteへ保存します。対応状況は追記方式です。推奨候補数ではなく一意のリソース数を表示します。推奨の消失や対応済み記録は実現削減額を意味しません。DBは機密情報を含むため共有・公開しないでください。実AWS検証は未実施。
+単体テスト: `python -m unittest test_finops_history -v`
