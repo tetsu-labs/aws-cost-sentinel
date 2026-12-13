@@ -1,0 +1,13 @@
+.git
+.venv
+**/__pycache__
+**/.aws
+**/.env
+**/.env.*
+**/*.sqlite*
+**/*.db*
+**/*.pem
+**/*.key
+**/*.tfstate*
+**/credentials
+**/plan.json
