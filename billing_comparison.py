@@ -41,3 +41,19 @@ def compare_cost(client, account, service, change_date, days=14):
     return {"before_usd":str(before),"after_usd":str(after),"observed_difference_usd":str(before-after),
             "days_per_window":days,"account":account,"service":service,
             "warning":"Observed cost difference only; usage, pricing, credits and other changes may explain it."}
+
+def normalize_usage(before_cost, after_cost, before_usage, after_usage, unit):
+    """Decompose observed difference using a baseline unit cost, not causal attribution."""
+    values = [Decimal(str(v)) for v in (before_cost,after_cost,before_usage,after_usage)]
+    if not unit or any(not v.is_finite() or v < 0 for v in values):
+        raise ValueError("Invalid costs, usage or unit")
+    bc, ac, bu, au = values
+    if bu <= 0 or au <= 0:
+        raise ValueError("Both usage quantities must be positive")
+    baseline = bc / bu
+    expected = baseline * au
+    return {"usage_unit":unit,"baseline_unit_cost":str(baseline),
+            "after_unit_cost":str(ac/au),"expected_cost_at_baseline_rate":str(expected),
+            "usage_effect_usd":str(bc-expected),"unit_cost_effect_usd":str(expected-ac),
+            "observed_difference_usd":str(bc-ac),
+            "warning":"Requires comparable homogeneous usage; not proof of causal savings."}
