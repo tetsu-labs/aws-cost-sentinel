@@ -39,3 +39,19 @@ class FinopsTests(unittest.TestCase):
             self.assertEqual(status_events(p,"2","r","EC2"),[])
             with self.assertRaises(ValueError):
                 record_status(p,"1","r","EC2","a","invalid")
+
+    def test_savings_rank_and_coverage(self):
+        from finops_history import savings_summary
+        def row(arn, rank, value, currency="USD"):
+            return {"arn":arn,"rank":rank,"estimated_monthly_savings":{"currency":currency,"value":value}}
+        rows = [row("a",1,10),row("a",2,99),row("b",1,20),row("b",1,20),row("c",1,30,"JPY"),row("d",1,float("nan"))]
+        self.assertEqual(savings_summary(rows),{"estimated_usd":10.0,"priced_resources":1,"total_resources":4})
+        self.assertIsNone(savings_summary([])["estimated_usd"])
+
+    def test_ecs_and_rds(self):
+        class FakeServices:
+            def get(self, **kwargs):
+                return {"items":[{"serviceArn":"ecs","serviceRecommendationOptions":[{"rank":1,"cpu":512}]},
+                                 {"resourceArn":"rds","instanceRecommendationOptions":[{"rank":1,"dbInstanceClass":"db.t4g.small"}]}]}
+        rows = recommendations(FakeServices(),"get","items")
+        self.assertEqual([r["target"] for r in rows],[512,"db.t4g.small"])
