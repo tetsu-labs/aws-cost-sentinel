@@ -10,7 +10,8 @@ class DashboardTests(unittest.TestCase):
         app = AppTest.from_file("dashboard.py").run(timeout=30)
         self.assertFalse(app.exception)
         self.assertFalse(app.error)
-        self.assertEqual(len(app.tabs), 6)
+        self.assertEqual(len(app.tabs), 7)
+        self.assertEqual(app.tabs[6].label, "最適化履歴")
         self.assertEqual(len(app.metric), 3)
 
     def test_budget_boundary(self):
