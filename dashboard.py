@@ -196,3 +196,17 @@ with g:
                 except Exception as ex:
                     st.error(str(ex))
         st.dataframe(status_events("finops-history.sqlite3", account, code, scope))
+
+    st.subheader("実請求額の変更前後比較")
+    st.caption("同一アカウント・サービス・日数の実請求差額。因果的な削減効果ではありません。Cost Explorer APIは課金される場合があります。")
+    compare_service = st.text_input("Cost Explorerサービス名（完全一致）", value="Amazon Elastic Compute Cloud - Compute")
+    change_day = st.date_input("変更日")
+    compare_days = st.number_input("比較期間（変更前後それぞれの日数）", min_value=1, max_value=90, value=14)
+    if st.button("実請求比較を取得"):
+        try:
+            from billing_comparison import compare_cost
+            session = boto3.Session()
+            account = session.client("sts", region_name="us-east-1").get_caller_identity()["Account"]
+            st.json(compare_cost(session.client("ce", region_name="us-east-1"), account, compare_service, change_day.isoformat(), int(compare_days)))
+        except Exception as ex:
+            st.error(str(ex))
