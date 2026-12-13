@@ -210,3 +210,18 @@ with g:
             st.json(compare_cost(session.client("ce", region_name="us-east-1"), account, compare_service, change_day.isoformat(), int(compare_days)))
         except Exception as ex:
             st.error(str(ex))
+
+    st.subheader("使用量補正（手入力）")
+    st.caption("同一単位・同一種類の使用量と対応するUSD費用を入力してください。異種サービスの合算には使用できません。")
+    with st.form("usage_normalization"):
+        bc = st.number_input("変更前費用 USD", min_value=0.0)
+        ac = st.number_input("変更後費用 USD", min_value=0.0)
+        bu = st.number_input("変更前使用量", min_value=0.0)
+        au = st.number_input("変更後使用量", min_value=0.0)
+        unit = st.text_input("共通使用量単位", value="hours")
+        if st.form_submit_button("使用量補正を計算"):
+            try:
+                from billing_comparison import normalize_usage
+                st.json(normalize_usage(bc,ac,bu,au,unit))
+            except ValueError as ex:
+                st.error(str(ex))
