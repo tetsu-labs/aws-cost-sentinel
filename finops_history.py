@@ -2,6 +2,8 @@
 import json
 import math
 import sqlite3
+import os
+from contextlib import contextmanager
 from datetime import datetime, timezone
 
 def recommendations(client, operation, result_key, account=None, region=None):
@@ -39,11 +41,32 @@ def recommendations(client, operation, result_key, account=None, region=None):
             raise RuntimeError("Repeated pagination token")
         seen.add(token)
 
+@contextmanager
+def database(path):
+    # Create new local databases with owner-only permissions on POSIX.
+    if os.fspath(path) != ":memory:":
+        flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY
+        try:
+            fd = os.open(path, flags, 0o600)
+        except FileExistsError:
+            if os.path.islink(path) or not os.path.isfile(path):
+                raise ValueError("Unsafe history database path")
+        else:
+            os.close(fd)
+    db = sqlite3.connect(path, timeout=15)
+    try:
+        with db:
+            yield db
+    finally:
+        db.close()
+
 def save_scan(path, account, region, scope, rows):
     if not all((account, region, scope)):
         raise ValueError("Account, region and scope are required")
-    with sqlite3.connect(path) as db:
+    with database(path) as db:
         db.execute("CREATE TABLE IF NOT EXISTS scans (id INTEGER PRIMARY KEY, account TEXT, region TEXT, scope TEXT, timestamp TEXT, payload TEXT)")
+        db.execute("BEGIN IMMEDIATE")
+        db.execute("CREATE INDEX IF NOT EXISTS scans_scope ON scans(account,region,scope,id)")
         previous = db.execute("SELECT payload FROM scans WHERE account=? AND region=? AND scope=? ORDER BY id DESC LIMIT 1", (account,region,scope)).fetchone()
         db.execute("INSERT INTO scans(account,region,scope,timestamp,payload) VALUES(?,?,?,?,?)",
                    (account,region,scope,datetime.now(timezone.utc).isoformat(),json.dumps(rows,default=str)))
@@ -53,7 +76,7 @@ def save_scan(path, account, region, scope, rows):
             "not_observed": sorted(old-new), "warning": "Absence is not proof of resolution or realized savings."}
 
 def history(path, account, region, scope):
-    with sqlite3.connect(path) as db:
+    with database(path) as db:
         db.execute("CREATE TABLE IF NOT EXISTS scans (id INTEGER PRIMARY KEY, account TEXT, region TEXT, scope TEXT, timestamp TEXT, payload TEXT)")
         return [{"id": i, "timestamp": ts, "recommendations": len({r["arn"] for r in json.loads(payload)}), **savings_summary(json.loads(payload))}
                 for i,ts,payload in db.execute("SELECT id,timestamp,payload FROM scans WHERE account=? AND region=? AND scope=? ORDER BY id DESC LIMIT 100",(account,region,scope))]
@@ -63,13 +86,14 @@ def record_status(path, account, region, scope, arn, status):
         raise ValueError("Invalid status")
     if not all((account, region, scope, arn)):
         raise ValueError("Missing scope or resource")
-    with sqlite3.connect(path) as db:
+    with database(path) as db:
         db.execute("CREATE TABLE IF NOT EXISTS status_events (id INTEGER PRIMARY KEY, account TEXT, region TEXT, scope TEXT, arn TEXT, status TEXT, timestamp TEXT)")
+        db.execute("CREATE INDEX IF NOT EXISTS events_scope ON status_events(account,region,scope,id)")
         db.execute("INSERT INTO status_events(account,region,scope,arn,status,timestamp) VALUES(?,?,?,?,?,?)",
                    (account,region,scope,arn,status,datetime.now(timezone.utc).isoformat()))
 
 def status_events(path, account, region, scope):
-    with sqlite3.connect(path) as db:
+    with database(path) as db:
         db.execute("CREATE TABLE IF NOT EXISTS status_events (id INTEGER PRIMARY KEY, account TEXT, region TEXT, scope TEXT, arn TEXT, status TEXT, timestamp TEXT)")
         return [{"arn": a, "status": s, "timestamp": t} for a,s,t in db.execute(
             "SELECT arn,status,timestamp FROM status_events WHERE account=? AND region=? AND scope=? ORDER BY id DESC LIMIT 100",
