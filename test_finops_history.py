@@ -55,3 +55,18 @@ class FinopsTests(unittest.TestCase):
                                  {"resourceArn":"rds","instanceRecommendationOptions":[{"rank":1,"dbInstanceClass":"db.t4g.small"}]}]}
         rows = recommendations(FakeServices(),"get","items")
         self.assertEqual([r["target"] for r in rows],[512,"db.t4g.small"])
+
+    def test_scope_and_missing_result(self):
+        class Scoped:
+            def get(self, **kwargs):
+                self.args = kwargs
+                return {"items":[{"instanceArn":"arn:aws:ec2:ap-northeast-1:123:instance/i-1"}]}
+        fake = Scoped()
+        self.assertEqual(len(recommendations(fake,"get","items","123","ap-northeast-1")),1)
+        self.assertEqual(fake.args["accountIds"],["123"])
+        with self.assertRaises(ValueError):
+            recommendations(fake,"get","items","456","ap-northeast-1")
+        with self.assertRaises(ValueError):
+            recommendations(fake,"get","items","123","us-east-1")
+        with self.assertRaises(ValueError):
+            recommendations(fake,"get","wrong")
