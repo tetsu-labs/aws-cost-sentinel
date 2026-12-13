@@ -14,7 +14,9 @@
         "cloudwatch:GetMetricStatistics",
         "compute-optimizer:GetEC2InstanceRecommendations",
         "compute-optimizer:GetEBSVolumeRecommendations",
-        "compute-optimizer:GetLambdaFunctionRecommendations"
+        "compute-optimizer:GetLambdaFunctionRecommendations",
+        "compute-optimizer:GetRDSDatabaseRecommendations",
+        "compute-optimizer:GetECSServiceRecommendations"
       ],
       "Resource": "*"
     }
