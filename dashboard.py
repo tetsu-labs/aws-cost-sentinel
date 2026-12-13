@@ -153,10 +153,12 @@ with g:
     import boto3
     st.warning("ローカル専用。推定削減額は実現額ではありません。複数候補を合算しないでください。")
     opt_region = st.selectbox("最適化リージョン", list(REGIONS), key="opt_region")
-    opt_kind = st.selectbox("最適化対象", ["EC2", "EBS", "Lambda"])
+    opt_kind = st.selectbox("最適化対象", ["EC2", "EBS", "Lambda", "RDS", "ECS Fargate"])
     operations = {"EC2": ("get_ec2_instance_recommendations", "instanceRecommendations"),
                   "EBS": ("get_ebs_volume_recommendations", "volumeRecommendations"),
-                  "Lambda": ("get_lambda_function_recommendations", "lambdaFunctionRecommendations")}
+                  "Lambda": ("get_lambda_function_recommendations", "lambdaFunctionRecommendations"),
+                  "RDS": ("get_rds_database_recommendations", "rdsDBRecommendations"),
+                  "ECS Fargate": ("get_ecs_service_recommendations", "ecsServiceRecommendations")}
     if st.button("推奨取得・履歴保存（読み取り専用）"):
         try:
             code = REGIONS[opt_region]
@@ -177,6 +179,9 @@ with g:
         st.dataframe(snapshots)
         if snapshots:
             st.line_chart(list(reversed(snapshots)), x="timestamp", y="recommendations")
+            st.caption("推定月間削減額 USD（順位1のみ、未取得は欠損。実現額ではありません）")
+            if any(s["estimated_usd"] is not None for s in snapshots):
+                st.line_chart(list(reversed(snapshots)), x="timestamp", y="estimated_usd")
         arns = sorted({r["arn"] for r in rows})
         if arns:
             arn = st.selectbox("対応対象", arns)
