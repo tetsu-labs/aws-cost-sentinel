@@ -44,3 +44,27 @@ class BillingComparisonTests(unittest.TestCase):
         for args in [(100,60,0,80,"hours"),(100,60,100,80,""),(float("nan"),60,100,80,"hours")]:
             with self.assertRaises(ValueError):
                 normalize_usage(*args)
+
+    def test_automatic_usage(self):
+        class UsageBilling(FakeBilling):
+            def get_cost_and_usage(self, **args):
+                page = super().get_cost_and_usage(**args)
+                for p in page["ResultsByTime"]:
+                    p["Total"]["UsageQuantity"] = {"Amount":"5","Unit":"Hrs"}
+                return page
+        fake = UsageBilling()
+        result = compare_cost(fake,"123","EC2","2025-01-15",3,"BoxUsage")
+        self.assertEqual(result["before_usage"],"15")
+        self.assertEqual(result["normalization"]["usage_effect_usd"],"0")
+        self.assertIn("UsageQuantity",fake.calls[0]["Metrics"])
+        self.assertEqual(fake.calls[0]["Filter"]["And"][-1]["Dimensions"]["Key"],"USAGE_TYPE")
+
+    def test_unknown_usage_unit(self):
+        class Unknown(FakeBilling):
+            def get_cost_and_usage(self, **args):
+                page = super().get_cost_and_usage(**args)
+                for p in page["ResultsByTime"]:
+                    p["Total"]["UsageQuantity"] = {"Amount":"5","Unit":"N/A"}
+                return page
+        with self.assertRaises(ValueError):
+            compare_cost(Unknown(),"123","EC2","2025-01-15",3,"BoxUsage")
