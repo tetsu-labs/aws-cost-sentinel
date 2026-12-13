@@ -70,3 +70,34 @@ class FinopsTests(unittest.TestCase):
             recommendations(fake,"get","items","123","us-east-1")
         with self.assertRaises(ValueError):
             recommendations(fake,"get","wrong")
+
+    @unittest.skipUnless(__import__("os").name == "posix", "POSIX permissions")
+    def test_database_permissions(self):
+        import stat
+        from finops_history import database
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)/"history.db"
+            with database(p):
+                pass
+            self.assertEqual(stat.S_IMODE(p.stat().st_mode),0o600)
+            p.chmod(0o644)
+            with self.assertRaises(ValueError):
+                with database(p):
+                    pass
+            p.chmod(0o600)
+            link = Path(tmp)/"linked.db"
+            link.symlink_to(p)
+            with self.assertRaises(ValueError):
+                with database(link):
+                    pass
+
+    def test_concurrent_snapshots(self):
+        from concurrent.futures import ThreadPoolExecutor
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)/"history.db"
+            def write(i):
+                return save_scan(p,"1","r","EC2",[{"arn":str(i)}])
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                results = list(pool.map(write,range(8)))
+            self.assertEqual(sum(not x["baseline_exists"] for x in results),1)
+            self.assertEqual(len(history(p,"1","r","EC2")),8)
