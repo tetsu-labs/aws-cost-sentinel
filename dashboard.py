@@ -1,4 +1,6 @@
 import json
+import os
+HISTORY_PATH = os.environ.get('SENTINEL_HISTORY_PATH', 'finops-history.sqlite3')
 import streamlit as st
 from sentinel import estimate
 from aws_api import prices, billing, client, REGIONS
@@ -166,7 +168,7 @@ with g:
             session = boto3.Session(region_name=code)
             account = session.client("sts").get_caller_identity()["Account"]
             rows = recommendations(session.client("compute-optimizer"), *operations[opt_kind], account=account, region=code)
-            comparison = save_scan("finops-history.sqlite3", account, code, opt_kind, rows)
+            comparison = save_scan(HISTORY_PATH, account, code, opt_kind, rows)
             st.session_state["finops_result"] = (account, code, opt_kind, rows, comparison)
         except Exception as ex:
             st.error(str(ex))
@@ -180,7 +182,7 @@ with g:
             st.rerun()
         st.dataframe(rows)
         st.json(comparison)
-        snapshots = history("finops-history.sqlite3", account, code, scope)
+        snapshots = history(HISTORY_PATH, account, code, scope)
         st.dataframe(snapshots)
         if snapshots:
             st.line_chart(list(reversed(snapshots)), x="timestamp", y="recommendations")
@@ -196,11 +198,11 @@ with g:
                     current = boto3.Session(region_name=code).client("sts").get_caller_identity()["Account"]
                     if current != account:
                         raise ValueError("AWS account changed; rescan required")
-                    record_status("finops-history.sqlite3", account, code, scope, arn, status)
+                    record_status(HISTORY_PATH, account, code, scope, arn, status)
                     st.success("対応履歴を記録しました。削減額は未検証です。")
                 except Exception as ex:
                     st.error(str(ex))
-        st.dataframe(status_events("finops-history.sqlite3", account, code, scope))
+        st.dataframe(status_events(HISTORY_PATH, account, code, scope))
 
     st.subheader("実請求額の変更前後比較")
     st.caption("同一アカウント・サービス・日数の実請求差額。因果的な削減効果ではありません。Cost Explorer APIは課金される場合があります。")
