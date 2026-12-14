@@ -101,3 +101,18 @@ class FinopsTests(unittest.TestCase):
                 results = list(pool.map(write,range(8)))
             self.assertEqual(sum(not x["baseline_exists"] for x in results),1)
             self.assertEqual(len(history(p,"1","r","EC2")),8)
+
+    def test_lambda_memory_options(self):
+        class Lambda:
+            def get(self, **kwargs):
+                return {"lambdaFunctionRecommendations":[{"functionArn":"arn:aws:lambda:ap-northeast-1:123:function:f","memorySizeRecommendationOptions":[{"rank":1,"memorySize":256,"savingsOpportunity":{"estimatedMonthlySavings":{"currency":"USD","value":3}}}]}]}
+        from finops_history import savings_summary
+        rows = recommendations(Lambda(),"get","lambdaFunctionRecommendations","123","ap-northeast-1")
+        self.assertEqual(rows[0]["target"],256)
+        self.assertEqual(savings_summary(rows)["estimated_usd"],3)
+
+    def test_ecs_cpu_memory_pair(self):
+        class ECS:
+            def get(self, **kwargs):
+                return {"items":[{"serviceArn":"ecs","serviceRecommendationOptions":[{"cpu":512,"memory":1024}]}]}
+        self.assertEqual(recommendations(ECS(),"get","items")[0]["target"],{"cpu":512,"memory":1024})
