@@ -28,11 +28,11 @@ def recommendations(client, operation, result_key, account=None, region=None):
                 parts = arn.split(":", 5)
                 if len(parts) != 6 or parts[0] != "arn" or (account and parts[4] != account) or (region and parts[3] != region):
                     raise ValueError("Recommendation outside requested account or region")
-            options = item.get("recommendationOptions") or item.get("instanceRecommendationOptions") or item.get("serviceRecommendationOptions") or [{}]
+            options = item.get("recommendationOptions") or item.get("instanceRecommendationOptions") or item.get("serviceRecommendationOptions") or item.get("memorySizeRecommendationOptions") or [{}]
             for option in options:
                 savings = option.get("savingsOpportunity") or {}
-                rows.append({"arn": arn, "finding": item.get("finding"), "rank": option.get("rank"),
-                    "target": option.get("instanceType") or option.get("dbInstanceClass") or option.get("configuration") or option.get("memorySize") or option.get("volumeType") or option.get("volumeConfiguration") or option.get("cpu") or option.get("memory"),
+                rows.append({"arn": arn, "finding": item.get("finding") or item.get("instanceFinding"), "rank": option.get("rank"),
+                    "target": option.get("instanceType") or option.get("dbInstanceClass") or option.get("configuration") or option.get("memorySize") or option.get("volumeType") or option.get("volumeConfiguration") or ({"cpu": option.get("cpu"), "memory": option.get("memory")} if "cpu" in option and "memory" in option else option.get("cpu") or option.get("memory")),
                     "risk": option.get("performanceRisk"), "estimated_monthly_savings": savings.get("estimatedMonthlySavings"),
                     "after_discounts": (option.get("savingsOpportunityAfterDiscounts") or {}).get("estimatedMonthlySavings")})
         token = page.get("nextToken")
