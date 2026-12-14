@@ -29,10 +29,13 @@ def recommendations(client, operation, result_key, account=None, region=None):
                 if len(parts) != 6 or parts[0] != "arn" or (account and parts[4] != account) or (region and parts[3] != region):
                     raise ValueError("Recommendation outside requested account or region")
             options = item.get("recommendationOptions") or item.get("instanceRecommendationOptions") or item.get("serviceRecommendationOptions") or item.get("memorySizeRecommendationOptions") or [{}]
+            if "storageRecommendationOptions" in item:
+                options = [dict(option, _component="instance") for option in options if option] + [dict(option, _component="storage") for option in item["storageRecommendationOptions"]]
+                options = options or [{}]
             for option in options:
                 savings = option.get("savingsOpportunity") or {}
-                rows.append({"arn": arn, "finding": item.get("finding") or item.get("instanceFinding"), "rank": option.get("rank"),
-                    "target": option.get("instanceType") or option.get("dbInstanceClass") or option.get("configuration") or option.get("memorySize") or option.get("volumeType") or option.get("volumeConfiguration") or ({"cpu": option.get("cpu"), "memory": option.get("memory")} if "cpu" in option and "memory" in option else option.get("cpu") or option.get("memory")),
+                rows.append({"arn": arn, "component": option.get("_component", "resource"), "finding": (item.get("storageFinding") if option.get("_component") == "storage" else item.get("finding") or item.get("instanceFinding")), "rank": option.get("rank"),
+                    "target": option.get("storageConfiguration") or option.get("instanceType") or option.get("dbInstanceClass") or option.get("configuration") or option.get("memorySize") or option.get("volumeType") or option.get("volumeConfiguration") or ({"cpu": option.get("cpu"), "memory": option.get("memory")} if "cpu" in option and "memory" in option else option.get("cpu") or option.get("memory")),
                     "risk": option.get("performanceRisk"), "estimated_monthly_savings": savings.get("estimatedMonthlySavings"),
                     "after_discounts": (option.get("savingsOpportunityAfterDiscounts") or {}).get("estimatedMonthlySavings")})
         token = page.get("nextToken")
@@ -112,6 +115,9 @@ def savings_summary(rows):
     total = 0.0
     covered = 0
     for options in grouped.values():
+        # Do not combine overlapping RDS instance and storage estimates.
+        if any(r.get("component") == "storage" for r in options):
+            continue
         first = [r for r in options if r.get("rank") == 1]
         if len(first) != 1:
             continue
