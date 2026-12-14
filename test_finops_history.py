@@ -116,3 +116,14 @@ class FinopsTests(unittest.TestCase):
             def get(self, **kwargs):
                 return {"items":[{"serviceArn":"ecs","serviceRecommendationOptions":[{"cpu":512,"memory":1024}]}]}
         self.assertEqual(recommendations(ECS(),"get","items")[0]["target"],{"cpu":512,"memory":1024})
+
+    def test_rds_storage_and_instance_overlap(self):
+        from finops_history import savings_summary
+        class RDS:
+            def get(self, **kwargs):
+                savings = {"estimatedMonthlySavings":{"currency":"USD","value":10}}
+                return {"rdsDBRecommendations":[{"resourceArn":"rds","instanceFinding":"Underprovisioned","storageFinding":"NotOptimized","instanceRecommendationOptions":[{"rank":1,"dbInstanceClass":"db.t4g.small","savingsOpportunity":savings}],"storageRecommendationOptions":[{"rank":1,"storageConfiguration":{"storageType":"gp3","allocatedStorage":20},"savingsOpportunity":savings}]}]}
+        rows = recommendations(RDS(),"get","rdsDBRecommendations")
+        self.assertEqual([r["component"] for r in rows],["instance","storage"])
+        self.assertEqual(rows[1]["target"]["storageType"],"gp3")
+        self.assertIsNone(savings_summary(rows)["estimated_usd"])
